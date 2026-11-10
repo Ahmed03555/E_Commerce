@@ -1,0 +1,17 @@
+<Project>
+  <!--
+    Shared build settings for every project in the solution.
+    Keeping them here means each .csproj stays tiny and all layers
+    always target the same framework / language version.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <!-- Faster startup + lower memory for an API under load -->
+    <TieredPGO>true</TieredPGO>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+</Project>
