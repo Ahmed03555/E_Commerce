@@ -1,6 +1,22 @@
 <Solution>
-  <Project Path="E_Commerce.Api/E_Commerce.Api.csproj" />
-  <Project Path="E_Commerce.Application/E_Commerce.Application.csproj" />
-  <Project Path="E_Commerce.Domain/E_Commerce.Domain.csproj" />
-  <Project Path="E_Commerce.Infrastructure/E_Commerce.Infrastructure.csproj" />
+  <Folder Name="/src/">
+    <Project Path="E_Commerce.Api/E_Commerce.Api.csproj" />
+    <Project Path="E_Commerce.Application/E_Commerce.Application.csproj" />
+    <Project Path="E_Commerce.Domain/E_Commerce.Domain.csproj" />
+    <Project Path="E_Commerce.Infrastructure/E_Commerce.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="E_Commerce.Tests/E_Commerce.Tests.csproj" />
+  </Folder>
+  <Folder Name="/deploy/">
+    <File Path="Dockerfile" />
+    <File Path="docker-compose.yml" />
+    <File Path="deploy/nginx.conf" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+  </Folder>
+  <Folder Name="/docs/">
+    <File Path="README.md" />
+    <File Path="FRONTEND_API.md" />
+  </Folder>
 </Solution>
