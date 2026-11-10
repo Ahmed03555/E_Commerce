@@ -1,62 +1,31 @@
-
-using E_Commerce.Application.Profiles;
-using E_Commerce.Application.Services;
+using E_Commerce.Api.Extensions;
+using E_Commerce.Application;
 using E_Commerce.Infrastructure;
-using E_Commerce.Infrastructure.Identity.Services;
-using Microsoft.Extensions.FileProviders;
 
-namespace E_Commerce.Api
+var builder = WebApplication.CreateBuilder(args);
+
+// Kestrel: no "Server" header, generous but bounded limits.
+builder.WebHost.ConfigureKestrel(o =>
 {
-    public class Program
-    {
-        public static async Task Main(string[] args)
-        {
-            var builder = WebApplication.CreateBuilder(args);
+    o.AddServerHeader = false;
+    o.Limits.MaxRequestBodySize = 10 * 1024 * 1024;
+});
 
-            // Add services to the container.
+builder.AddObservability();
 
-            builder.Services.AddControllers();
-            
-            // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-            //builder.Services.AddOpenApi();
-            builder.Services.AddEndpointsApiExplorer();
-            builder.Services.AddSwaggerGen();
+builder.Services
+    .AddApplication(builder.Configuration)      // CQRS handlers + pipeline behaviours
+    .AddInfrastructure(builder.Configuration)   // EF Core, Redis, Identity/JWT, Stripe, Hangfire ...
+    .AddApiServices(builder.Configuration);     // controllers, compression, rate limiting, CORS, Swagger
 
-            builder.Services.AddEndpointsApiExplorer();
-         
-            builder.Services.AddInfrastructureServices(builder.Configuration);
-            builder.Services.AddApplicationServices();
-            builder.Services.Configure<UrlSettings>(builder.Configuration.GetSection("UrlSettings"));
-            builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
-            builder.Services.Configure<PaymentGatewaySettings>(builder.Configuration.GetSection("Stripe"));
+var app = builder.Build();
 
+if (app.Configuration.GetValue("Database:InitializeOnStartup", true))
+    await app.Services.InitializeInfrastructureAsync(); // migrations + seed + recurring jobs
 
-            var app = builder.Build();
+app.UseApiPipeline();
 
-             await app.SeedAndMigrationAsync();
-            // Configure the HTTP request pipeline.
-            if (app.Environment.IsDevelopment())
-            {
-                app.UseSwagger();
-                app.UseSwaggerUI();
-                //app.MapOpenApi();
-            }
-            app.UseStaticFiles( new StaticFileOptions
-            {
-                FileProvider = new PhysicalFileProvider(Path.Combine(builder.Environment.ContentRootPath,"Files")),
+await app.RunAsync();
 
-                RequestPath = "/Files"
-            }
-                );
-
-            app.UseHttpsRedirection();
-            app.UseAuthentication();
-            app.UseAuthorization();
-
-
-            app.MapControllers();
-
-            app.Run();
-        }
-    }
-}
+/// <summary>Exposed for integration tests (WebApplicationFactory&lt;Program&gt;).</summary>
+public partial class Program { }

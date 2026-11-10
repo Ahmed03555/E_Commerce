@@ -1,54 +1,56 @@
-﻿using E_Commerce.Api.Attributes;
-using E_Commerce.Application.Common;
-using E_Commerce.Application.Contracts;
-using E_Commerce.Application.DTOs.Products;
-using E_Commerce.Application.Services;
+using E_Commerce.Api.Extensions;
+using E_Commerce.Application.Features.Products;
+using E_Commerce.Application.Features.Products.Commands.AddProductReview;
+using E_Commerce.Application.Features.Products.Queries.GetBrands;
+using E_Commerce.Application.Features.Products.Queries.GetProductById;
+using E_Commerce.Application.Features.Products.Queries.GetProductReviews;
+using E_Commerce.Application.Features.Products.Queries.GetProducts;
+using E_Commerce.Application.Features.Products.Queries.GetTypes;
+using E_Commerce.Application.Features.Products.Queries.SearchProducts;
+using E_Commerce.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.Mvc;
 
-namespace E_Commerce.Api.Controllers
+namespace E_Commerce.Api.Controllers;
+
+/// <summary>Public catalog. Responses are cached in Redis AND marked cacheable for browsers / CDN.</summary>
+[Route("api/products")]
+public sealed class ProductsController : ApiController
 {
-    [Route("api/[controller]")]
-    [ApiController]
-    public class ProductsController : ApiBaseController
-    {
-        private readonly IProductServices productServices;
+    [HttpGet]
+    [ResponseCache(Duration = 30, Location = ResponseCacheLocation.Any)]
+    public async Task<ActionResult<PaginatedResult<ProductDto>>> GetProducts([FromQuery] GetProductsQuery query, CancellationToken ct) =>
+        FromResult(await Sender.Send(query, ct));
 
-        public ProductsController(IProductServices productServices)
-        {
-            this.productServices=productServices;
-        }
+    [HttpGet("{id:int}")]
+    [ResponseCache(Duration = 30, Location = ResponseCacheLocation.Any)]
+    public async Task<ActionResult<ProductDto>> GetProduct(int id, CancellationToken ct) =>
+        FromResult(await Sender.Send(new GetProductByIdQuery(id), ct));
 
-        [HttpGet]
-        [RedisCach()]
-        [Authorize]
-        public async Task<ActionResult<PaginatedResult<ProductDto>>> GetAllProductsAsync([FromQuery]ProductQueryParam queryParam, CancellationToken ct)
-        {
-            var result = await productServices.GetAllProductAsync(queryParam, ct);
-            return ToActionResult(result);
-        }
+    /// <summary>Autocomplete for a debounced search box: GET /api/products/search?term=jack&amp;limit=8</summary>
+    [HttpGet("search")]
+    [RequestTimeout(ApiServiceExtensions.FastTimeoutPolicy)]
+    [ResponseCache(Duration = 60, Location = ResponseCacheLocation.Any)] // the URL (incl. query string) is the cache key for CDNs
+    public async Task<ActionResult<IReadOnlyList<ProductSuggestionDto>>> Search([FromQuery] SearchProductsQuery query, CancellationToken ct) =>
+        FromResult(await Sender.Send(query, ct));
 
-        [HttpGet("{id}")]
-        public async Task<ActionResult<ProductDto>> GetProductById(int id , CancellationToken cancellationToken)
-        {
-            var result = await productServices.GetProductById(id, cancellationToken);
-            return ToActionResult(result);
+    [HttpGet("brands")]
+    [ResponseCache(Duration = 300, Location = ResponseCacheLocation.Any)]
+    public async Task<ActionResult<IReadOnlyList<BrandDto>>> GetBrands(CancellationToken ct) =>
+        FromResult(await Sender.Send(new GetBrandsQuery(), ct));
 
-            
-        }
+    [HttpGet("types")]
+    [ResponseCache(Duration = 300, Location = ResponseCacheLocation.Any)]
+    public async Task<ActionResult<IReadOnlyList<TypeDto>>> GetTypes(CancellationToken ct) =>
+        FromResult(await Sender.Send(new GetTypesQuery(), ct));
 
-        [HttpGet("types")]
-        public async Task<ActionResult<IReadOnlyList<TypeDto>>> GeyAllProductTypeAsync(CancellationToken cancellationToken)
-        {
-            var result = await productServices.GetAllTypeAsync(cancellationToken);
-            return ToActionResult(result);
-        }
-        [HttpGet("brands")]
-        public async Task<ActionResult<IReadOnlyList<BrandDto>>> GetAllProductBrandAsync(CancellationToken cancellationToken)
-        {
-            var result = await productServices.GetAllBrandAsync(cancellationToken);
-            return ToActionResult(result);
-        }
-    }
+    [HttpGet("{id:int}/reviews")]
+    public async Task<ActionResult<PaginatedResult<ReviewDto>>> GetReviews(int id, [FromQuery] GetProductReviewsQuery query, CancellationToken ct) =>
+        FromResult(await Sender.Send(query with { ProductId = id }, ct));
+
+    [Authorize]
+    [HttpPost("{id:int}/reviews")]
+    public async Task<ActionResult<ReviewDto>> AddReview(int id, AddProductReviewCommand command, CancellationToken ct) =>
+        FromResult(await Sender.Send(command with { ProductId = id }, ct));
 }

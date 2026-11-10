@@ -1,71 +1,37 @@
-﻿using E_Commerce.Application.Contracts;
-using E_Commerce.Application.DTOs.Baskets;
-using E_Commerce.Application.Services;
+using E_Commerce.Application.Common;
+using E_Commerce.Application.Features.Basket;
+using E_Commerce.Application.Features.Payments.Commands.CreateOrUpdatePaymentIntent;
+using E_Commerce.Application.Features.Payments.Commands.ReceivePaymentWebhook;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
-using Stripe;
 
-namespace E_Commerce.Api.Controllers
+namespace E_Commerce.Api.Controllers;
+
+[Route("api/payments")]
+public sealed class PaymentsController : ApiController
 {
+    /// <summary>Stripe publishable key for Stripe.js (safe to expose).</summary>
+    [HttpGet("config")]
+    public ActionResult<object> GetConfig([FromServices] IOptions<PaymentSettings> settings) =>
+        Ok(new { publishableKey = settings.Value.PublishableKey, currency = settings.Value.DefaultCurrency });
 
-    public class PaymentsController : ApiBaseController
+    /// <summary>Creates / updates the PaymentIntent of a basket → returns the basket with clientSecret.</summary>
+    [Authorize]
+    [HttpPost("{basketId}")]
+    public async Task<ActionResult<BasketDto>> CreateOrUpdateIntent(string basketId, CancellationToken ct) =>
+        FromResult(await Sender.Send(new CreateOrUpdatePaymentIntentCommand(basketId), ct));
+
+    /// <summary>Stripe → us. Signature verified, processed in the background, answered immediately.</summary>
+    [HttpPost("webhook")]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<ActionResult> Webhook(CancellationToken ct)
     {
-        private readonly IPaymentServices _paymentService;
-        private readonly PaymentGatewaySettings _options;
+        using var reader = new StreamReader(Request.Body);
+        var payload = await reader.ReadToEndAsync(ct);
+        var signature = Request.Headers["Stripe-Signature"].ToString();
 
-        public PaymentsController(IPaymentServices paymentService, IOptions<PaymentGatewaySettings> options)
-        {
-            _paymentService = paymentService;
-            _options = options.Value;
-        }
-
-        [Authorize]
-        [HttpPost("{basketId}")]
-        public async Task<ActionResult<BasketDto>> CreateOrUpdatePaymenyIntent(string basketId, CancellationToken ct)
-        {
-            var result = await _paymentService.CreateOrUpdatePaymentIntentAsync(basketId, ct);
-            return ToActionResult(result);
-        }
-
-
-        [HttpPost("webhook")]
-        public async Task<IActionResult> StripeWebhook()
-        {
-            var json = await new StreamReader(HttpContext.Request.Body).ReadToEndAsync();
-
-            try
-            {
-                var stripeEvent = EventUtility.ConstructEvent(json,
-                    Request.Headers["Stripe-Signature"],
-                    _options.WebhookSecret);
-
-                switch (stripeEvent.Type)
-                {
-                    case EventTypes.PaymentIntentSucceeded:
-                        var succededPayment = stripeEvent.Data.Object as PaymentIntent;
-
-                        if (succededPayment is not null)
-                            await _paymentService.PaymentSucceeded(succededPayment.Id);
-
-                      break;
-                    case EventTypes.PaymentIntentPaymentFailed:
-                    var failedPayment = stripeEvent.Data.Object as PaymentIntent;
-
-                    if (failedPayment is not null)
-                        await _paymentService.PaymentFailed(failedPayment.Id);
-
-                    break;
-                }
-
-                return Ok();
-            }
-            catch (StripeException ex)
-            {
-                return BadRequest(ex.Message);
-            }
-        } 
-       } 
-    }  
-
+        var result = await Sender.Send(new ReceivePaymentWebhookCommand(payload, signature), ct);
+        return result.IsSuccess ? Ok() : BadRequest();
+    }
+}
