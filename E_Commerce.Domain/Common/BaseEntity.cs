@@ -1,11 +1,7 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+namespace E_Commerce.Domain.Common;
 
-namespace E_Commerce.Domain.Common
+/// <summary>Root type for every persisted entity.</summary>
+public abstract class BaseEntity<TKey>
 {
-    public class BaseEntity<Tkey>
-    {
-        public Tkey Id { get; set; } = default!;
-    }
+    public TKey Id { get; set; } = default!;
 }
