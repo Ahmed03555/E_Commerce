@@ -1,5 +1,7 @@
 # 🛒 E-Commerce API (+ mini-ERP)
 
+[![CI](https://github.com/Ahmed03555/E_Commerce/actions/workflows/ci.yml/badge.svg)](https://github.com/Ahmed03555/E_Commerce/actions/workflows/ci.yml)
+
 A high-performance, scalable **E-Commerce & ERP backend** built with **.NET 10**, **Clean Architecture** and **CQRS**.
 Catalog, basket, checkout (Stripe card / cash on delivery), invoices, refunds, inventory, suppliers, purchase orders, coupons, reviews, wishlist, reports, audit log and automatic database backups.
 
@@ -162,6 +164,9 @@ stripe listen --forward-to https://localhost:7060/api/payments/webhook
 ```bash
 dotnet test
 ```
+
+### CI (GitHub Actions)
+Every push / pull request to `master` or `Dev` runs `.github/workflows/ci.yml`: restore → build (Release) → unit tests (+ coverage, results uploaded as an artifact) → Docker image build.
 
 ---
 
