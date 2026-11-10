@@ -1,0 +1,145 @@
+[
+  {
+    "name": "Classic White T-Shirt",
+    "description": "Soft 100% cotton crew-neck t-shirt with a regular fit, perfect for everyday wear.",
+    "pictureUrl": "Images/Products/ClassicWhiteTShirt.jpeg",
+    "price": 14.99,
+    "brand": "Urban Wear",
+    "type": "T-Shirts",
+    "sku": "TSH-CLS-WHT",
+    "stock": 120,
+    "reorderLevel": 5
+  },
+  {
+    "name": "Men's Polo Shirt",
+    "description": "Breathable piqué polo shirt with a ribbed collar and two-button placket.",
+    "pictureUrl": "Images/Products/MensPoloShirt.jpg",
+    "price": 24.99,
+    "brand": "Classic Line",
+    "type": "Shirts",
+    "sku": "SHT-POLO-MEN",
+    "stock": 80,
+    "reorderLevel": 5
+  },
+  {
+    "name": "Slim Fit Jeans",
+    "description": "Stretch denim jeans with a modern slim fit and five-pocket styling.",
+    "pictureUrl": "Images/Products/SlimFitJeans.jpg",
+    "price": 49.99,
+    "brand": "Denim Co",
+    "type": "Pants",
+    "sku": "PNT-JNS-SLM",
+    "stock": 60,
+    "reorderLevel": 5
+  },
+  {
+    "name": "Classic Black Dress Pants",
+    "description": "Tailored dress pants with a flat front, ideal for office and formal events.",
+    "pictureUrl": "Images/Products/ClassicBlackDressPants.jpg",
+    "price": 44.99,
+    "brand": "Classic Line",
+    "type": "Pants",
+    "sku": "PNT-DRS-BLK",
+    "stock": 45,
+    "reorderLevel": 5
+  },
+  {
+    "name": "Denim Jacket",
+    "description": "Timeless washed denim jacket with button closure and chest pockets.",
+    "pictureUrl": "Images/Products/DenimJacket.jpg",
+    "price": 69.99,
+    "brand": "Denim Co",
+    "type": "Jackets",
+    "sku": "JKT-DNM-001",
+    "stock": 30,
+    "reorderLevel": 5
+  },
+  {
+    "name": "Men's Leather Jacket",
+    "description": "Genuine leather biker jacket with a quilted lining and zip details.",
+    "pictureUrl": "Images/Products/MensLeatherJacket.jpg",
+    "price": 159.99,
+    "brand": "Elegance",
+    "type": "Jackets",
+    "sku": "JKT-LTH-MEN",
+    "stock": 12,
+    "reorderLevel": 5
+  },
+  {
+    "name": "Women's Trench Coat",
+    "description": "Water-resistant double-breasted trench coat with a waist belt.",
+    "pictureUrl": "Images/Products/WomensTrenchCoat.jpeg",
+    "price": 119.99,
+    "brand": "Elegance",
+    "type": "Jackets",
+    "sku": "JKT-TRN-WMN",
+    "stock": 15,
+    "reorderLevel": 5
+  },
+  {
+    "name": "Formal Blazer",
+    "description": "Single-breasted slim blazer with notch lapels for a sharp look.",
+    "pictureUrl": "Images/Products/FormalBlazer.jpg",
+    "price": 99.99,
+    "brand": "Classic Line",
+    "type": "Jackets",
+    "sku": "JKT-BLZ-FRM",
+    "stock": 20,
+    "reorderLevel": 5
+  },
+  {
+    "name": "Summer Floral Dress",
+    "description": "Lightweight floral midi dress with a flowing skirt and V-neck.",
+    "pictureUrl": "Images/Products/SummerFloralDress.jpg",
+    "price": 59.99,
+    "brand": "Elegance",
+    "type": "Dresses",
+    "sku": "DRS-FLR-SUM",
+    "stock": 40,
+    "reorderLevel": 5
+  },
+  {
+    "name": "Knitted Sweater",
+    "description": "Warm cable-knit sweater made from a soft wool blend.",
+    "pictureUrl": "Images/Products/KnittedSweater.jpg",
+    "price": 54.99,
+    "brand": "Urban Wear",
+    "type": "Sweaters",
+    "sku": "SWT-KNT-001",
+    "stock": 35,
+    "reorderLevel": 5
+  },
+  {
+    "name": "Cotton Hoodie",
+    "description": "Cozy fleece-lined cotton hoodie with kangaroo pocket.",
+    "pictureUrl": "Images/Products/CottonHoodie.jpg",
+    "price": 39.99,
+    "brand": "Urban Wear",
+    "type": "Sweaters",
+    "sku": "SWT-HOOD-CTN",
+    "stock": 70,
+    "reorderLevel": 5
+  },
+  {
+    "name": "Casual Sneakers",
+    "description": "Lightweight everyday sneakers with cushioned insoles.",
+    "pictureUrl": "Images/Products/CasualSneakers.jpg",
+    "price": 64.99,
+    "brand": "Street Step",
+    "type": "Shoes",
+    "sku": "SHO-SNK-CSL",
+    "stock": 50,
+    "reorderLevel": 5
+  },
+  {
+    "name": "Wool Scarf",
+    "description": "Soft wool scarf with fringed ends to keep you warm in style.",
+    "pictureUrl": "Images/Products/WoolScarf.jpg",
+    "price": 19.99,
+    "brand": "Elegance",
+    "type": "Accessories",
+    "sku": "ACC-SCF-WOL",
+    "stock": 4,
+    "reorderLevel": 5
+  }
+]

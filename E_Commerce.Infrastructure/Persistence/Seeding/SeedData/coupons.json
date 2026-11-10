@@ -1,0 +1,16 @@
+[
+  {
+    "code": "WELCOME10",
+    "discountType": "Percentage",
+    "value": 10,
+    "minimumOrderAmount": 0,
+    "maxUses": null
+  },
+  {
+    "code": "SAVE20",
+    "discountType": "FixedAmount",
+    "value": 20,
+    "minimumOrderAmount": 150,
+    "maxUses": 500
+  }
+]

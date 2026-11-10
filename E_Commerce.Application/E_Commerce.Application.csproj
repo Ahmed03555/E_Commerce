@@ -1,13 +1,20 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-  </PropertyGroup>
+  <!--
+    Application layer: use-cases (CQRS commands / queries + handlers).
+    It only uses abstractions from the shared framework (DI, Logging, Options)
+    and never references EF Core, Redis, Stripe ... (those live in Infrastructure).
+  -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\E_Commerce.Domain\E_Commerce.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="E_Commerce.Tests" />
+    <!-- Background jobs reuse the query specifications / projections. -->
+    <InternalsVisibleTo Include="E_Commerce.Infrastructure" />
+  </ItemGroup>
 </Project>

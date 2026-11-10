@@ -1,40 +1,31 @@
-
+using E_Commerce.Api.Extensions;
+using E_Commerce.Application;
 using E_Commerce.Infrastructure;
 
-namespace E_Commerce.Api
+var builder = WebApplication.CreateBuilder(args);
+
+// Kestrel: no "Server" header, generous but bounded limits.
+builder.WebHost.ConfigureKestrel(o =>
 {
-    public class Program
-    {
-        public static void Main(string[] args)
-        {
-            var builder = WebApplication.CreateBuilder(args);
+    o.AddServerHeader = false;
+    o.Limits.MaxRequestBodySize = 10 * 1024 * 1024;
+});
 
-            // Add services to the container.
+builder.AddObservability();
 
-            builder.Services.AddControllers();
-            // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-            builder.Services.AddOpenApi();
+builder.Services
+    .AddApplication(builder.Configuration)      // CQRS handlers + pipeline behaviours
+    .AddInfrastructure(builder.Configuration)   // EF Core, Redis, Identity/JWT, Stripe, Hangfire ...
+    .AddApiServices(builder.Configuration);     // controllers, compression, rate limiting, CORS, Swagger
 
-            builder.Services.AddEndpointsApiExplorer();
-         
-            builder.Services.AddInfrastructureServices(builder.Configuration);
+var app = builder.Build();
 
-            var app = builder.Build();
+if (app.Configuration.GetValue("Database:InitializeOnStartup", true))
+    await app.Services.InitializeInfrastructureAsync(); // migrations + seed + recurring jobs
 
-            // Configure the HTTP request pipeline.
-            if (app.Environment.IsDevelopment())
-            {
-                app.MapOpenApi();
-            }
+app.UseApiPipeline();
 
-            app.UseHttpsRedirection();
+await app.RunAsync();
 
-            app.UseAuthorization();
-
-
-            app.MapControllers();
-
-            app.Run();
-        }
-    }
-}
+/// <summary>Exposed for integration tests (WebApplicationFactory&lt;Program&gt;).</summary>
+public partial class Program { }

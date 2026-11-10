@@ -1,6 +1,48 @@
-@E_Commerce.Api_HostAddress = http://localhost:5295
+### E-Commerce API – quick manual tests (VS / Rider / VS Code REST Client)
+@host = https://localhost:7060
+@token = paste-jwt-here
 
-GET {{E_Commerce.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### Login (seeded SuperAdmin)
+POST {{host}}/api/auth/login
+Content-Type: application/json
 
+{ "email": "ahmed@gmail.com", "password": "P@ssw0rd" }
+
+### Products (page 1, sorted by price)
+GET {{host}}/api/products?pageIndex=1&pageSize=12&sort=PriceAsc
+Accept-Encoding: br
+
+### Autocomplete
+GET {{host}}/api/products/search?term=ja&limit=5
+
+### Brands / Types / Delivery methods
+GET {{host}}/api/products/brands
 ###
+GET {{host}}/api/products/types
+###
+GET {{host}}/api/orders/delivery-methods
+
+### Basket
+POST {{host}}/api/basket
+Content-Type: application/json
+
+{ "id": "basket-123", "items": [ { "id": 1, "name": "x", "price": 0, "quantity": 2 } ], "deliveryMethodId": 2, "couponCode": "WELCOME10" }
+
+### Checkout (cash on delivery)
+POST {{host}}/api/orders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "basketId": "basket-123",
+  "deliveryMethodId": 2,
+  "paymentMethod": "CashOnDelivery",
+  "shipToAddress": { "firstName": "Ahmed", "lastName": "Yasser", "street": "Tahrir St", "city": "Cairo", "country": "Egypt" }
+}
+
+### Admin dashboard
+GET {{host}}/api/admin/reports/dashboard
+Authorization: Bearer {{token}}
+
+### Health
+GET {{host}}/health/ready

@@ -1,0 +1,26 @@
+[
+  {
+    "shortName": "Express",
+    "description": "Fastest delivery (Cairo & Giza)",
+    "deliveryTime": "1 day",
+    "price": 10
+  },
+  {
+    "shortName": "Standard",
+    "description": "Delivery to all governorates",
+    "deliveryTime": "2-5 days",
+    "price": 5
+  },
+  {
+    "shortName": "Economy",
+    "description": "Slower but cheaper",
+    "deliveryTime": "5-10 days",
+    "price": 2
+  },
+  {
+    "shortName": "Store Pickup",
+    "description": "Pick up from our store",
+    "deliveryTime": "Same day",
+    "price": 0
+  }
+]
