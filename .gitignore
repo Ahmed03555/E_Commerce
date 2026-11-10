@@ -361,3 +361,5 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# Our source code has a "Backups" feature folder – don't ignore it.
+!**/Features/Backups/
