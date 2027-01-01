@@ -1,20 +1,49 @@
 # Full stack with a LOAD BALANCER in front of several API instances:
 #
 #   client ──► nginx (:8080) ──► api x3 (least_conn) ──► SQL Server
-#                                       │                 Redis (cache + baskets + cache-tag versions)
-#                                       └──► Jaeger (OpenTelemetry traces, UI on :16686)
+#                                       │                 Redis (cache + baskets + locks)
+#                                       │                   ▲
+#                                    worker (Hangfire: payments, e-mails, images, backups)
+#                                       └──► Aspire dashboard (traces + metrics + logs, :18888)
 #
+#   cp .env.example .env        # then fill in the secrets
 #   docker compose up -d --build
-#   docker compose up -d --scale api=5        # scale horizontally
-#
+#   docker compose up -d --scale api=5 --scale worker=2
+
+x-app-env: &app-env
+  ASPNETCORE_ENVIRONMENT: "Production"
+  ConnectionStrings__DefaultConnection: "Server=sqlserver;Database=StoreDb_E_Commerce;User Id=sa;Password=${SA_PASSWORD:?set SA_PASSWORD in .env};TrustServerCertificate=true;Min Pool Size=10;Max Pool Size=200;"
+  ConnectionStrings__IdentityConnection: "Server=sqlserver;Database=Identity_E_Commerce;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=true;Min Pool Size=5;Max Pool Size=100;"
+  ConnectionStrings__RedisConnection: "redis:6379"
+  Jwt__SecretKey: "${JWT_SECRET:?set JWT_SECRET in .env}"
+  Jwt__Issuer: "http://localhost:8080/"
+  Jwt__Audience: "http://localhost:8080/api"
+  SeedAdmin__Password: "${SEED_ADMIN_PASSWORD:-}"
+  Media__BaseUrl: "http://localhost:8080"
+  Stripe__SecretKey: "${STRIPE_SECRET_KEY:-}"
+  Stripe__PublishableKey: "${STRIPE_PUBLISHABLE_KEY:-}"
+  Stripe__WebhookSecret: "${STRIPE_WEBHOOK_SECRET:-}"
+  Backup__Directory: "/var/opt/mssql/backup"
+  OpenTelemetry__OtlpEndpoint: "http://otel:18889"
+  Swagger__Enabled: "${SWAGGER_ENABLED:-false}"
+
+x-app: &app
+  build: .
+  depends_on:
+    sqlserver: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  restart: on-failure                         # e.g. replicas racing to create the DB on the very first start
+  volumes:
+    - files:/app/Files                        # shared uploads for every replica
+
 services:
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: "${SA_PASSWORD:-Str0ng!Passw0rd}"
+      MSSQL_SA_PASSWORD: "${SA_PASSWORD}"
       MSSQL_PID: "Developer"
-    ports: ["1433:1433"]
+    ports: ["127.0.0.1:1433:1433"]            # this machine only
     volumes:
       - sqldata:/var/opt/mssql
       - backups:/var/opt/mssql/backup         # database backups land here
@@ -26,45 +55,34 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "allkeys-lru"]
-    ports: ["6379:6379"]
+    # volatile-lru: evict only keys with a TTL (cache, baskets), never the cache tag versions.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "volatile-lru"]
+    ports: ["127.0.0.1:6379:6379"]
     volumes: [redisdata:/data]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       retries: 10
 
-  jaeger:
-    image: jaegertracing/all-in-one:latest
+  otel:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:9.0
     environment:
-      COLLECTOR_OTLP_ENABLED: "true"
-    ports: ["16686:16686"]                    # http://localhost:16686 → traces
+      DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"   # local only (bound to 127.0.0.1)
+    ports: ["127.0.0.1:18888:18888"]
 
   api:
-    build: .
+    <<: *app
     deploy:
       replicas: 3                             # 3 stateless instances behind nginx
-    depends_on:
-      sqlserver: { condition: service_healthy }
-      redis: { condition: service_healthy }
     environment:
-      ASPNETCORE_ENVIRONMENT: "Production"
-      ConnectionStrings__DefaultConnection: "Server=sqlserver;Database=StoreDb_E_Commerce;User Id=sa;Password=${SA_PASSWORD:-Str0ng!Passw0rd};TrustServerCertificate=true;Min Pool Size=10;Max Pool Size=200;"
-      ConnectionStrings__IdentityConnection: "Server=sqlserver;Database=Identity_E_Commerce;User Id=sa;Password=${SA_PASSWORD:-Str0ng!Passw0rd};TrustServerCertificate=true;Min Pool Size=5;Max Pool Size=100;"
-      ConnectionStrings__RedisConnection: "redis:6379"
-      Jwt__SecretKey: "${JWT_SECRET:-change-this-to-a-long-random-secret-at-least-32-chars}"
-      Jwt__Issuer: "http://localhost:8080/"
-      Jwt__Audience: "http://localhost:8080/api"
-      Media__BaseUrl: "http://localhost:8080"
-      Stripe__SecretKey: "${STRIPE_SECRET_KEY:-}"
-      Stripe__PublishableKey: "${STRIPE_PUBLISHABLE_KEY:-}"
-      Stripe__WebhookSecret: "${STRIPE_WEBHOOK_SECRET:-}"
-      Backup__Directory: "/var/opt/mssql/backup"
-      OpenTelemetry__OtlpEndpoint: "http://jaeger:4317"
-      Swagger__Enabled: "true"
-    restart: on-failure                       # e.g. replicas racing to create the DB on the very first start
-    volumes:
-      - files:/app/Files                      # shared uploads for every replica
+      <<: *app-env
+      Jobs__Enabled: "false"                  # requests only; the worker runs the jobs
+
+  worker:
+    <<: *app
+    environment:
+      <<: *app-env
+      Jobs__Enabled: "true"
 
   nginx:
     image: nginx:alpine

@@ -41,6 +41,7 @@ internal sealed class ImageFormatNegotiationMiddleware(RequestDelegate next, IWe
         cache.GetOrCreate($"img-exists:{relative}{extension}", entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5);
+            entry.Size = 1;
             var full = Path.GetFullPath(Path.Combine(_root, Path.ChangeExtension(relative, extension)));
             return full.StartsWith(_root, StringComparison.Ordinal) && File.Exists(full);
         });

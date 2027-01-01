@@ -29,6 +29,9 @@ internal sealed class UploadProductImageCommandHandler(
         if (command.Length <= 0 || command.Length > media.Value.MaxUploadBytes)
             return ProductErrors.InvalidImage($"Image must be between 1 byte and {media.Value.MaxUploadBytes / 1024 / 1024} MB.");
 
+        if (!await ImageSignature.MatchesAsync(command.Content, extension, ct))
+            return ProductErrors.InvalidImage("The file content is not a valid image of that type.");
+
         var product = await unitOfWork.Repository<Product, int>().FirstOrDefaultAsync(
             new ProductByIdSpecification(command.ProductId, activeOnly: false, tracking: true), ct);
         if (product is null) return ProductErrors.NotFound(command.ProductId);

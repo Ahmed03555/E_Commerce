@@ -41,7 +41,8 @@ internal sealed class PurchaseOrderConfiguration : IEntityTypeConfiguration<Purc
     public void Configure(EntityTypeBuilder<PurchaseOrder> builder)
     {
         builder.ToTable("PurchaseOrders");
-        builder.Property(po => po.Status).HasConversion<string>().HasMaxLength(20).IsUnicode(false);
+        builder.Property(po => po.Status).HasConversion<string>().HasMaxLength(20).IsUnicode(false)
+            .IsConcurrencyToken(); // a purchase order can only be received once
         builder.Property(po => po.Notes).HasMaxLength(500);
         builder.Ignore(po => po.TotalCost);
 

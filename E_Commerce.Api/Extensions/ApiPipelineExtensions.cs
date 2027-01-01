@@ -79,6 +79,7 @@ public static class ApiPipelineExtensions
             {
                 // Uploaded files get unique names → safe to cache for 30 days.
                 ctx.Context.Response.Headers[HeaderNames.CacheControl] = "public,max-age=2592000";
+                ctx.Context.Response.Headers[HeaderNames.XContentTypeOptions] = "nosniff";
                 ctx.Context.Response.Headers.Append(HeaderNames.Vary, HeaderNames.Accept);
             },
         });

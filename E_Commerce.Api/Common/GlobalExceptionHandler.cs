@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace E_Commerce.Api.Common;
@@ -17,6 +18,8 @@ internal sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> log
         var (status, title) = exception switch
         {
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "The data was changed by someone else. Reload and try again."),
+            DbUpdateException { InnerException: SqlException { Number: 2601 or 2627 } } =>
+                (StatusCodes.Status409Conflict, "This record already exists."), // unique index hit by a race
             OperationCanceledException when context.RequestAborted.IsCancellationRequested => (499, "Request cancelled by the client."),
             TimeoutException or TaskCanceledException => (StatusCodes.Status504GatewayTimeout, "An external service timed out."),
             UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "Unauthorized."),

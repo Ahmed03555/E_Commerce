@@ -41,6 +41,7 @@ public sealed class AuthController : ApiController
 
     /// <summary>For a debounced "email already used?" check on the register form.</summary>
     [HttpGet("email-exists")]
+    [EnableRateLimiting(ApiServiceExtensions.AuthRateLimitPolicy)] // stops e-mail enumeration
     [ResponseCache(Duration = 0, NoStore = true)]
     public async Task<ActionResult<bool>> EmailExists([FromQuery] string email, CancellationToken ct) =>
         FromResult(await Sender.Send(new CheckEmailQuery(email), ct));

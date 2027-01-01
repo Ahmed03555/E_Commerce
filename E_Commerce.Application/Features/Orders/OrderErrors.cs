@@ -14,6 +14,10 @@ internal static class OrderErrors
         "Order.PaymentIntentRequired",
         "Create the payment intent first: POST /api/payments/{basketId}.");
 
+    public static readonly Error CheckoutInProgress = Error.Conflict(
+        "Order.CheckoutInProgress", "This basket is already being checked out. Try again in a moment.");
+    public static readonly Error PaymentIntentInUse = Error.Conflict(
+        "Order.PaymentIntentInUse", "This payment is already linked to another order.");
     public static readonly Error NotRefundable = Error.Conflict(
         "Order.NotRefundable", "Only orders paid online by card can be refunded.");
 }

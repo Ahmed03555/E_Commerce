@@ -89,7 +89,7 @@ type AddressDto = { firstName: string; lastName: string; street: string; city: s
 On `401` → `POST /api/auth/refresh` once → retry the original request → if it fails again, logout.
 Login/register/refresh are rate-limited (10/min per IP).
 
-Seeded admin: `ahmed@gmail.com` / `P@ssw0rd` (change it in production).
+Seeded admin: `ahmed@gmail.com`, password set through `SeedAdmin:Password`.
 
 ---
 

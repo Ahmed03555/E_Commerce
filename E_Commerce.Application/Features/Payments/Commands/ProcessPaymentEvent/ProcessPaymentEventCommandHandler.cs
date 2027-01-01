@@ -32,13 +32,26 @@ internal sealed class ProcessPaymentEventCommandHandler(
         {
             if (order.Status == OrderStatus.PaymentReceived) return Result.Ok(); // duplicate webhook
 
+            // The client pays BEFORE the order exists, so the basket may have changed after the charge.
+            // Never mark an order paid unless the money matches; keep it Pending for manual review.
             if (Money.ToMinorUnits(order.Total) != command.AmountInMinorUnits)
-                logger.LogWarning("Paid amount {Paid} differs from order total {Total} for order {OrderId}",
+            {
+                logger.LogError("PAYMENT MISMATCH: paid {Paid}, order total {Total}, order {OrderId}. Review / refund manually.",
                     command.AmountInMinorUnits, Money.ToMinorUnits(order.Total), order.Id);
+                payments.RecordTransaction(order, PaymentStatus.Failed, command.PaymentIntentId,
+                    $"Amount mismatch: paid {command.AmountInMinorUnits} minor units.");
+                await unitOfWork.SaveChangesAsync(ct);
+                return Result.Ok(); // retrying can't fix it
+            }
 
             var marked = order.MarkPaymentReceived();
-            if (marked.IsFailure) return marked;
-
+            if (marked.IsFailure)
+            {
+                // e.g. the order was cancelled meanwhile: the money was taken, a human must see it.
+                logger.LogError("Payment succeeded for order {OrderId} in status {Status}. Refund may be needed.",
+                    order.Id, order.Status);
+                return marked;
+            }
             payments.RecordTransaction(order, PaymentStatus.Succeeded, command.PaymentIntentId);
             await payments.EnsureInvoiceAsync(order, ct);
         }

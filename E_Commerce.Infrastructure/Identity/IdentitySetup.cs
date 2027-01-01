@@ -32,6 +32,9 @@ internal static class IdentitySetup
         var jwt = configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
                   ?? throw new InvalidOperationException("Missing 'Jwt' configuration section.");
 
+        if (jwt.SecretKey.Length < 32) // fail at startup, not on the first login
+            throw new InvalidOperationException("Jwt:SecretKey must be at least 32 characters (user-secrets / env variable).");
+
         services
             .AddAuthentication(options =>
             {

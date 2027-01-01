@@ -21,6 +21,12 @@ internal sealed class UpsertBasketCommandHandler(
     {
         var basket = command.Basket.ToEntity();
 
+        // Over-posting guard: these fields belong to the server. Whatever the client sends is ignored.
+        var stored = await baskets.GetAsync(basket.Id, ct);
+        basket.PaymentIntentId = stored?.PaymentIntentId;
+        basket.ClientSecret = stored?.ClientSecret;
+        basket.ShippingPrice = stored?.ShippingPrice;
+
         // Merge duplicate lines of the same product.
         basket.Items = basket.Items
             .GroupBy(i => i.Id)

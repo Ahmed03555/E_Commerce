@@ -1,5 +1,6 @@
 using E_Commerce.Application.Abstractions.Jobs;
 using E_Commerce.Infrastructure.Files;
+using Hangfire;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
@@ -12,11 +13,15 @@ namespace E_Commerce.Infrastructure.BackgroundJobs;
 /// to browsers that send "Accept: image/avif" / "image/webp".
 /// (.avif files are served when present – drop them next to the original, e.g. from a build step.)
 /// </summary>
-internal sealed class ImageOptimizationJob(IHostEnvironment environment, ILogger<ImageOptimizationJob> logger)
+internal sealed class ImageOptimizationJob(
+    IHostEnvironment environment,
+    IBackgroundJobClient jobs,
+    ILogger<ImageOptimizationJob> logger)
     : IImageOptimizationJob
 {
     private const int MaxWidth = 1200;
     private const int Quality = 80;
+    private const long MaxPixels = 40_000_000; // a tiny file can decode to gigabytes of memory
     private static readonly string[] Convertible = [".jpg", ".jpeg", ".png"];
 
     private string Root => Path.Combine(environment.ContentRootPath, LocalFileStorage.RootFolder);
@@ -29,6 +34,15 @@ internal sealed class ImageOptimizationJob(IHostEnvironment environment, ILogger
 
         var target = Path.ChangeExtension(fullPath, ".webp");
         if (File.Exists(target)) return Task.CompletedTask;
+
+        using (var codec = SKCodec.Create(fullPath))
+        {
+            if (codec is null || (long)codec.Info.Width * codec.Info.Height > MaxPixels)
+            {
+                logger.LogWarning("Skipping unreadable or oversized image {Path}", relativePath);
+                return Task.CompletedTask;
+            }
+        }
 
         using var original = SKBitmap.Decode(fullPath);
         if (original is null)
@@ -50,8 +64,12 @@ internal sealed class ImageOptimizationJob(IHostEnvironment environment, ILogger
 
             using var image = SKImage.FromBitmap(source);
             using var data = image.Encode(SKEncodedImageFormat.Webp, Quality);
-            using var output = File.Create(target);
-            data.SaveTo(output);
+
+            // Write aside then rename: nobody can be served a half-written file.
+            var temporary = $"{target}.{Guid.NewGuid():N}.tmp";
+            using (var output = File.Create(temporary))
+                data.SaveTo(output);
+            File.Move(temporary, target, overwrite: true);
 
             logger.LogInformation("Optimized {Path}: {Before} KB → {After} KB",
                 relativePath, new FileInfo(fullPath).Length / 1024, data.Size / 1024);
@@ -64,15 +82,21 @@ internal sealed class ImageOptimizationJob(IHostEnvironment environment, ILogger
         return Task.CompletedTask;
     }
 
-    public async Task OptimizeAllAsync()
+    public Task OptimizeAllAsync()
     {
-        if (!Directory.Exists(Root)) return;
+        if (!Directory.Exists(Root)) return Task.CompletedTask;
 
         var files = Directory.EnumerateFiles(Root, "*.*", SearchOption.AllDirectories)
             .Where(f => Convertible.Contains(Path.GetExtension(f).ToLowerInvariant()))
             .Where(f => !File.Exists(Path.ChangeExtension(f, ".webp")));
 
+        // Fan-out: one job per image → parallel across workers, and one bad file retries alone.
         foreach (var file in files)
-            await OptimizeAsync(Path.GetRelativePath(Root, file));
+        {
+            var relativePath = Path.GetRelativePath(Root, file);
+            jobs.Enqueue<IImageOptimizationJob>(job => job.OptimizeAsync(relativePath));
+        }
+
+        return Task.CompletedTask;
     }
 }

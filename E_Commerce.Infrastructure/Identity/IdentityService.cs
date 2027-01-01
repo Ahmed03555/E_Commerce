@@ -124,14 +124,14 @@ internal sealed class IdentityService(
             .FirstOrDefaultAsync(ct);
     }
 
-    public Task RevokeRefreshTokenAsync(string tokenHash, string? replacedByTokenHash, CancellationToken ct = default)
+    public async Task<bool> RevokeRefreshTokenAsync(string tokenHash, string? replacedByTokenHash, CancellationToken ct = default)
     {
         var now = clock.GetUtcNow();
-        return db.RefreshTokens
+        return await db.RefreshTokens
             .Where(t => t.TokenHash == tokenHash && t.RevokedAt == null)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(t => t.RevokedAt, now)
-                .SetProperty(t => t.ReplacedByTokenHash, replacedByTokenHash), ct);
+                .SetProperty(t => t.ReplacedByTokenHash, replacedByTokenHash), ct) == 1;
     }
 
     // ---------------------------- Admin ----------------------------

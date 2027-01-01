@@ -14,8 +14,10 @@ internal sealed class RefreshTokenCommandHandler(IIdentityService identity, ITok
         if (user is null)
             return Error.Unauthorized("Auth.InvalidRefreshToken", "The refresh token is invalid or expired.");
 
-        var response = await issuer.IssueAsync(user, ct);
-        await identity.RevokeRefreshTokenAsync(oldHash, tokens.HashToken(response.RefreshToken), ct);
-        return response;
+        // Revoke FIRST: of two parallel requests with the same token only one wins the UPDATE.
+        if (!await identity.RevokeRefreshTokenAsync(oldHash, null, ct))
+            return Error.Unauthorized("Auth.InvalidRefreshToken", "The refresh token is invalid or expired.");
+
+        return await issuer.IssueAsync(user, ct);
     }
 }

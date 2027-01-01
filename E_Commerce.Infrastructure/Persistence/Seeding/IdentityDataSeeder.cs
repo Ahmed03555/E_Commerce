@@ -25,6 +25,14 @@ internal sealed class IdentityDataSeeder(
         var email = configuration["SeedAdmin:Email"] ?? "ahmed@gmail.com";
         if (await userManager.FindByEmailAsync(email) is not null) return;
 
+        // No default password in code: it would be a public credential for every deployment.
+        var password = configuration["SeedAdmin:Password"];
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            logger.LogWarning("SeedAdmin:Password is not set; no SuperAdmin was created.");
+            return;
+        }
+
         var admin = new ApplicationUser
         {
             DisplayName = configuration["SeedAdmin:DisplayName"] ?? "Ahmed Yasser",
@@ -33,7 +41,7 @@ internal sealed class IdentityDataSeeder(
             EmailConfirmed = true,
         };
 
-        var result = await userManager.CreateAsync(admin, configuration["SeedAdmin:Password"] ?? "P@ssw0rd");
+        var result = await userManager.CreateAsync(admin, password);
         if (result.Succeeded)
         {
             await userManager.AddToRolesAsync(admin, [Roles.SuperAdmin, Roles.Admin]);

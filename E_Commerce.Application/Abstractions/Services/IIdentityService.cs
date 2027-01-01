@@ -31,7 +31,8 @@ public interface IIdentityService
 
     Task<UserIdentity?> GetUserByActiveRefreshTokenAsync(string tokenHash, CancellationToken ct = default);
 
-    Task RevokeRefreshTokenAsync(string tokenHash, string? replacedByTokenHash, CancellationToken ct = default);
+    /// <summary>False when the token was already revoked (or never existed).</summary>
+    Task<bool> RevokeRefreshTokenAsync(string tokenHash, string? replacedByTokenHash, CancellationToken ct = default);
 
     // ---------------- Admin ----------------
     Task<PaginatedResult<CustomerDto>> GetCustomersAsync(int pageIndex, int pageSize, string? search, CancellationToken ct = default);

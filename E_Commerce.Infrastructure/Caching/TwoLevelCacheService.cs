@@ -31,7 +31,7 @@ internal sealed class TwoLevelCacheService(
             if (value.IsNullOrEmpty) return default;
 
             var result = JsonSerializer.Deserialize<T>((string)value!, Json);
-            memory.Set(key, result, TimeSpan.FromSeconds(15));
+            SetLocal(key, result, TimeSpan.FromSeconds(15));
             return result;
         }
         catch (Exception ex) when (IsCacheFailure(ex))
@@ -43,7 +43,7 @@ internal sealed class TwoLevelCacheService(
 
     public async Task SetAsync<T>(string key, T value, TimeSpan timeToLive, CancellationToken ct = default)
     {
-        memory.Set(key, value, timeToLive < MaxLocalTtl ? timeToLive : MaxLocalTtl);
+        SetLocal(key, value, timeToLive < MaxLocalTtl ? timeToLive : MaxLocalTtl);
 
         try
         {
@@ -95,6 +95,9 @@ internal sealed class TwoLevelCacheService(
             logger.LogWarning(ex, "Redis tag invalidation failed for {Tag}", tag);
         }
     }
+
+    private void SetLocal<T>(string key, T value, TimeSpan timeToLive) =>
+        memory.Set(key, value, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = timeToLive, Size = 1 });
 
     private static bool IsCacheFailure(Exception ex) =>
         ex is RedisException or TimeoutException or JsonException or ObjectDisposedException;
