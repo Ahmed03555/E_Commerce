@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using System.Text;
 using E_Commerce.Application.Abstractions.Services;
 using E_Commerce.Application.Common;
@@ -23,7 +24,15 @@ internal static class IdentitySetup
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(10);
             })
             .AddRoles<IdentityRole>()
-            .AddEntityFrameworkStores<StoreIdentityDbContext>();
+            .AddEntityFrameworkStores<StoreIdentityDbContext>()
+            .AddDefaultTokenProviders(); // password-reset tokens
+
+        // The worker creates reset tokens and an API replica validates them: they must share keys.
+        var dataProtection = services.AddDataProtection().SetApplicationName("E_Commerce");
+        if (configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
+            dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+
+        services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(1));
 
         services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
         services.AddScoped<IIdentityService, IdentityService>();

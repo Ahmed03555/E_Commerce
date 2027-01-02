@@ -329,3 +329,23 @@ Use `hasNextPage` + `pageIndex`. For infinite scroll prefetch the next page when
 
 ### 8.10 Cache headers
 Public catalog responses send `Cache-Control: public, max-age=30..300` → browsers/CDN reuse them. Don't add cache-busting query params to these calls.
+
+## Added endpoints
+
+| Method & route | Auth | Body / query |
+|---|---|---|
+| POST `/api/basket/{id}/items` | – | `{ productId, quantity }` |
+| PUT / DELETE `/api/basket/{id}/items/{productId}` | – | PUT: `{ quantity }` |
+| PUT / DELETE `/api/basket/{id}/coupon` | – | PUT: `{ code }` |
+| POST `/api/orders/{id}/reorder` | user | `{ basketId }` |
+| GET `/api/products/batch` | – | `?ids=1&ids=2` |
+| GET `/api/products/{id}/related` | – | `?take=8` |
+| PUT / DELETE `/api/products/{id}/reviews/mine` | user | PUT: `{ rating, comment }` |
+| POST `/api/auth/forgot-password` | – | `{ email }` |
+| POST `/api/auth/reset-password` | – | `{ email, token, newPassword }` |
+| POST `/api/auth/change-password` | user | `{ currentPassword, newPassword }` |
+| PUT `/api/auth/profile` | user | `{ displayName, phoneNumber }` |
+| POST `/api/auth/logout-all` | user | – |
+| PUT / DELETE `/api/admin/products/brands/{id}`, `/types/{id}` | admin | PUT: `{ name }` |
+| DELETE `/api/admin/reviews/{id}` | admin | – |
+| POST `/api/admin/delivery-methods`, PUT / DELETE `.../{id}` | admin | `{ shortName, description, deliveryTime, price }` |

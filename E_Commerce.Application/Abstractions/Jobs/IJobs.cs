@@ -33,3 +33,13 @@ public interface ILowStockAlertJob
 {
     Task RunAsync();
 }
+
+public interface IAccountEmailJob
+{
+    Task SendPasswordResetAsync(string email);
+}
+
+public interface IRefreshTokenCleanupJob
+{
+    Task RunAsync();
+}

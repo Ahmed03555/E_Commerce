@@ -47,3 +47,15 @@ docker compose up -d --build
 k6 run deploy/loadtest/catalog.k6.js      # read the limit note at the top of the file
 ```
 Dashboard: http://localhost:18888. Watch p95/p99 latency, `dotnet.thread_pool.queue.length`, cache hit ratio and SQL span duration, before and after each change.
+
+## Added endpoints (no schema change)
+
+Basket items and coupon, reorder, related and batch products, edit / delete own review, admin review
+moderation, brand / type update and delete, delivery method management, forgot / reset / change
+password, profile update, logout from all devices. Daily refresh-token cleanup job.
+
+Still missing because they need new tables (add EF migrations first): address book, product variants,
+categories tree, returns (RMA), shipment tracking history, notifications, banners.
+
+Notes: access tokens stay valid until they expire after a password change. `POST /api/basket`
+(full replace) does not take the basket lock.

@@ -20,6 +20,8 @@ internal sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> log
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "The data was changed by someone else. Reload and try again."),
             DbUpdateException { InnerException: SqlException { Number: 2601 or 2627 } } =>
                 (StatusCodes.Status409Conflict, "This record already exists."), // unique index hit by a race
+            DbUpdateException { InnerException: SqlException { Number: 547 } } =>
+                (StatusCodes.Status409Conflict, "This record is still referenced by other data."), // foreign key
             OperationCanceledException when context.RequestAborted.IsCancellationRequested => (499, "Request cancelled by the client."),
             TimeoutException or TaskCanceledException => (StatusCodes.Status504GatewayTimeout, "An external service timed out."),
             UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "Unauthorized."),

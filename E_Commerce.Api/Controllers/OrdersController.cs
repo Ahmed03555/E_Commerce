@@ -1,3 +1,5 @@
+using E_Commerce.Application.Features.Orders.Commands.Reorder;
+using E_Commerce.Application.Features.Basket;
 using E_Commerce.Application.Features.Invoices;
 using E_Commerce.Application.Features.Invoices.Queries.GetInvoiceByOrder;
 using E_Commerce.Application.Features.Orders;
@@ -43,4 +45,8 @@ public sealed class OrdersController : ApiController
     [ResponseCache(Duration = 300, Location = ResponseCacheLocation.Any)]
     public async Task<ActionResult<IReadOnlyList<DeliveryMethodDto>>> GetDeliveryMethods(CancellationToken ct) =>
         FromResult(await Sender.Send(new GetDeliveryMethodsQuery(), ct));
+
+    [HttpPost("{id:guid}/reorder")]
+    public async Task<ActionResult<BasketDto>> Reorder(Guid id, ReorderCommand command, CancellationToken ct) =>
+        FromResult(await Sender.Send(command with { OrderId = id }, ct));
 }

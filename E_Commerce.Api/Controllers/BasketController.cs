@@ -1,3 +1,8 @@
+using E_Commerce.Application.Features.Basket.Commands.AddBasketItem;
+using E_Commerce.Application.Features.Basket.Commands.SetBasketItemQuantity;
+using E_Commerce.Application.Features.Basket.Commands.RemoveBasketItem;
+using E_Commerce.Application.Features.Basket.Commands.ApplyBasketCoupon;
+using E_Commerce.Application.Features.Basket.Commands.RemoveBasketCoupon;
 using E_Commerce.Application.Features.Basket;
 using E_Commerce.Application.Features.Basket.Commands.DeleteBasket;
 using E_Commerce.Application.Features.Basket.Commands.UpsertBasket;
@@ -22,4 +27,24 @@ public sealed class BasketController : ApiController
     [HttpDelete("{id}")]
     public async Task<ActionResult> Delete(string id, CancellationToken ct) =>
         FromResult(await Sender.Send(new DeleteBasketCommand(id), ct));
+
+    [HttpPost("{id}/items")]
+    public async Task<ActionResult<BasketDto>> AddItem(string id, AddBasketItemCommand command, CancellationToken ct) =>
+        FromResult(await Sender.Send(command with { BasketId = id }, ct));
+
+    [HttpPut("{id}/items/{productId:int}")]
+    public async Task<ActionResult<BasketDto>> SetQuantity(string id, int productId, SetBasketItemQuantityCommand command, CancellationToken ct) =>
+        FromResult(await Sender.Send(command with { BasketId = id, ProductId = productId }, ct));
+
+    [HttpDelete("{id}/items/{productId:int}")]
+    public async Task<ActionResult<BasketDto>> RemoveItem(string id, int productId, CancellationToken ct) =>
+        FromResult(await Sender.Send(new RemoveBasketItemCommand(id, productId), ct));
+
+    [HttpPut("{id}/coupon")]
+    public async Task<ActionResult<BasketDto>> ApplyCoupon(string id, ApplyBasketCouponCommand command, CancellationToken ct) =>
+        FromResult(await Sender.Send(command with { BasketId = id }, ct));
+
+    [HttpDelete("{id}/coupon")]
+    public async Task<ActionResult<BasketDto>> RemoveCoupon(string id, CancellationToken ct) =>
+        FromResult(await Sender.Send(new RemoveBasketCouponCommand(id), ct));
 }

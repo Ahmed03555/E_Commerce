@@ -34,6 +34,18 @@ public interface IIdentityService
     /// <summary>False when the token was already revoked (or never existed).</summary>
     Task<bool> RevokeRefreshTokenAsync(string tokenHash, string? replacedByTokenHash, CancellationToken ct = default);
 
+    Task RevokeAllRefreshTokensAsync(string userId, CancellationToken ct = default);
+
+    // ---------------- Account ----------------
+    Task<Result> UpdateProfileAsync(string email, string displayName, string? phoneNumber, CancellationToken ct = default);
+
+    Task<Result> ChangePasswordAsync(string email, string currentPassword, string newPassword, CancellationToken ct = default);
+
+    /// <summary>Null when there is no such account.</summary>
+    Task<string?> CreatePasswordResetTokenAsync(string email, CancellationToken ct = default);
+
+    Task<Result> ResetPasswordAsync(string email, string token, string newPassword, CancellationToken ct = default);
+
     // ---------------- Admin ----------------
     Task<PaginatedResult<CustomerDto>> GetCustomersAsync(int pageIndex, int pageSize, string? search, CancellationToken ct = default);
 

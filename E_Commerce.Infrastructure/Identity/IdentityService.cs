@@ -134,6 +134,62 @@ internal sealed class IdentityService(
                 .SetProperty(t => t.ReplacedByTokenHash, replacedByTokenHash), ct) == 1;
     }
 
+    public async Task RevokeAllRefreshTokensAsync(string userId, CancellationToken ct = default)
+    {
+        var now = clock.GetUtcNow();
+        await db.RefreshTokens
+            .Where(t => t.UserId == userId && t.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
+    }
+
+    // ---------------------------- Account ----------------------------
+    public async Task<Result> UpdateProfileAsync(string email, string displayName, string? phoneNumber, CancellationToken ct = default)
+    {
+        var user = await userManager.FindByEmailAsync(email);
+        if (user is null) return Error.NotFound("User.NotFound", "User was not found.");
+
+        user.DisplayName = displayName;
+        user.PhoneNumber = phoneNumber;
+        var result = await userManager.UpdateAsync(user);
+        return result.Succeeded ? Result.Ok() : Result.Fail(ToErrors(result));
+    }
+
+    public async Task<Result> ChangePasswordAsync(string email, string currentPassword, string newPassword, CancellationToken ct = default)
+    {
+        var user = await userManager.FindByEmailAsync(email);
+        if (user is null) return Error.NotFound("User.NotFound", "User was not found.");
+        if (await userManager.IsLockedOutAsync(user))
+            return Error.Forbidden("Auth.LockedOut", "Too many failed attempts. Try again in a few minutes.");
+
+        var result = await userManager.ChangePasswordAsync(user, currentPassword, newPassword);
+        if (result.Succeeded) return Result.Ok();
+
+        if (result.Errors.Any(e => e.Code == "PasswordMismatch"))
+            await userManager.AccessFailedAsync(user); // a stolen access token can't guess forever
+        return Result.Fail(ToErrors(result));
+    }
+
+    public async Task<string?> CreatePasswordResetTokenAsync(string email, CancellationToken ct = default)
+    {
+        var user = await userManager.FindByEmailAsync(email);
+        return user is null ? null : await userManager.GeneratePasswordResetTokenAsync(user);
+    }
+
+    public async Task<Result> ResetPasswordAsync(string email, string token, string newPassword, CancellationToken ct = default)
+    {
+        var invalid = Error.Validation("Auth.InvalidResetToken", "The reset link is invalid or expired.");
+        var user = await userManager.FindByEmailAsync(email);
+        if (user is null) return invalid; // same answer → no user enumeration
+
+        var result = await userManager.ResetPasswordAsync(user, token, newPassword);
+        if (!result.Succeeded)
+            return result.Errors.Any(e => e.Code == "InvalidToken") ? invalid : Result.Fail(ToErrors(result));
+
+        await userManager.SetLockoutEndDateAsync(user, null);
+        await RevokeAllRefreshTokensAsync(user.Id, ct);
+        return Result.Ok();
+    }
+
     // ---------------------------- Admin ----------------------------
 
     public async Task<PaginatedResult<CustomerDto>> GetCustomersAsync(int pageIndex, int pageSize, string? search, CancellationToken ct = default)

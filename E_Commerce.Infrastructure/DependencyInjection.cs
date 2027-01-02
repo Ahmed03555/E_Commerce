@@ -66,6 +66,8 @@ public static class DependencyInjection
         else
             recurring.RemoveIfExists("database-backup");
 
+        recurring.AddOrUpdate<IRefreshTokenCleanupJob>("refresh-token-cleanup", job => job.RunAsync(), "30 3 * * *");
+
         recurring.AddOrUpdate<ILowStockAlertJob>("low-stock-alert", job => job.RunAsync(), "0 7 * * *");
 
         // Make sure every existing image has a WebP twin (no-op when they already exist).
@@ -182,5 +184,7 @@ public static class DependencyInjection
         services.AddScoped<IDatabaseBackupJob, DatabaseBackupJob>();
         services.AddScoped<DatabaseBackupJob>();
         services.AddScoped<ILowStockAlertJob, LowStockAlertJob>();
+        services.AddScoped<IAccountEmailJob, AccountEmailJob>();
+        services.AddScoped<IRefreshTokenCleanupJob, RefreshTokenCleanupJob>();
     }
 }

@@ -19,6 +19,8 @@ x-app-env: &app-env
   Jwt__Issuer: "http://localhost:8080/"
   Jwt__Audience: "http://localhost:8080/api"
   SeedAdmin__Password: "${SEED_ADMIN_PASSWORD:-}"
+  DataProtection__KeysPath: "/app/keys"
+  Frontend__ResetPasswordUrl: "${RESET_PASSWORD_URL:-http://localhost:3000/reset-password}"
   Media__BaseUrl: "http://localhost:8080"
   Stripe__SecretKey: "${STRIPE_SECRET_KEY:-}"
   Stripe__PublishableKey: "${STRIPE_PUBLISHABLE_KEY:-}"
@@ -35,6 +37,7 @@ x-app: &app
   restart: on-failure                         # e.g. replicas racing to create the DB on the very first start
   volumes:
     - files:/app/Files                        # shared uploads for every replica
+    - keys:/app/keys                          # shared data-protection keys
 
 services:
   sqlserver:
@@ -96,3 +99,4 @@ volumes:
   redisdata:
   backups:
   files:
+  keys:

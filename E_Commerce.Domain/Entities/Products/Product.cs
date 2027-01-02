@@ -61,6 +61,24 @@ public class Product : AuditableEntity<int>, ISoftDeletable
     }
 
     /// <summary>Recalculates the running average when a new review is added.</summary>
+    public void ChangeRating(int oldRating, int newRating)
+    {
+        if (ReviewCount == 0) return;
+        AverageRating = Math.Round(((AverageRating * ReviewCount) - oldRating + newRating) / ReviewCount, 2);
+    }
+
+    public void RemoveRating(int rating)
+    {
+        if (ReviewCount <= 1)
+        {
+            (AverageRating, ReviewCount) = (0, 0);
+            return;
+        }
+
+        AverageRating = Math.Round(((AverageRating * ReviewCount) - rating) / (ReviewCount - 1), 2);
+        ReviewCount--;
+    }
+
     public void ApplyNewRating(int rating)
     {
         AverageRating = Math.Round(((AverageRating * ReviewCount) + rating) / (ReviewCount + 1), 2);

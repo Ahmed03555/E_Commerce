@@ -15,10 +15,10 @@ internal static class JobQueues
     public static string For(Type jobType)
     {
         if (jobType == typeof(IPaymentEventJob)) return "payments";
-        if (jobType == typeof(IOrderNotificationJob)) return "emails";
+        if (jobType == typeof(IOrderNotificationJob) || jobType == typeof(IAccountEmailJob)) return "emails";
         if (jobType == typeof(IImageOptimizationJob)) return "images";
         if (jobType == typeof(IDatabaseBackupJob) || jobType == typeof(DatabaseBackupJob) ||
-            jobType == typeof(ILowStockAlertJob)) return "maintenance";
+            jobType == typeof(ILowStockAlertJob) || jobType == typeof(IRefreshTokenCleanupJob)) return "maintenance";
         return "default";
     }
 }

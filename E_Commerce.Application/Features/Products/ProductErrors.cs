@@ -12,4 +12,5 @@ internal static class ProductErrors
     public static Error DuplicateName(string name) => Error.Conflict("Catalog.DuplicateName", $"'{name}' already exists.");
     public static Error AlreadyReviewed => Error.Conflict("Review.AlreadyExists", "You have already reviewed this product.");
     public static Error InvalidImage(string reason) => Error.Validation("Product.InvalidImage", reason);
+    public static readonly Error ReviewNotFound = Error.NotFound("Review.NotFound", "Review was not found.");
 }
