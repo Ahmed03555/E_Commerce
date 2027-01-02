@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using E_Commerce.Application.Abstractions.Caching;
 using E_Commerce.Application.Abstractions.Messaging;
 using E_Commerce.Application.Common;
@@ -10,7 +11,7 @@ public sealed record GetProductsQuery : PagedQuery, IQuery<PaginatedResult<Produ
 {
     public int? BrandId { get; init; }
     public int? TypeId { get; init; }
-    public string? Search { get; init; }
+    [StringLength(100)] public string? Search { get; init; }
     public decimal? MinPrice { get; init; }
     public decimal? MaxPrice { get; init; }
     public ProductSortOption Sort { get; init; } = ProductSortOption.Newest;

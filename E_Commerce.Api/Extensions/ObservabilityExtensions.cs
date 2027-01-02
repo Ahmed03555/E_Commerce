@@ -8,7 +8,7 @@ namespace E_Commerce.Api.Extensions;
 
 /// <summary>
 /// OpenTelemetry: traces (HTTP → handler → SQL / Redis / Stripe), metrics and logs.
-/// Set "OpenTelemetry:OtlpEndpoint" (e.g. http://jaeger:4317) to see every request as a
+/// Set "OpenTelemetry:OtlpEndpoint" (e.g. http://otel:18889) to see every request as a
 /// waterfall and spot SLOW endpoints / queries immediately.
 /// </summary>
 public static class ObservabilityExtensions
@@ -19,6 +19,9 @@ public static class ObservabilityExtensions
         var useConsole = builder.Configuration.GetValue<bool>("OpenTelemetry:ConsoleExporter");
         var serviceName = builder.Configuration["OpenTelemetry:ServiceName"] ?? "E_Commerce.Api";
 
+        // 1.0 = trace everything; lower it in production (e.g. 0.1) to cut tracing overhead.
+        var sampleRatio = builder.Configuration.GetValue("OpenTelemetry:TraceSampleRatio", 1.0);
+
         builder.Services.AddOpenTelemetry()
             .ConfigureResource(r => r.AddService(
                 serviceName,
@@ -27,6 +30,7 @@ public static class ObservabilityExtensions
             .WithTracing(tracing =>
             {
                 tracing
+                    .SetSampler(new ParentBasedSampler(new TraceIdRatioBasedSampler(sampleRatio)))
                     .AddSource(ApplicationDiagnostics.SourceName) // one span per command / query
                     .AddAspNetCoreInstrumentation(o =>
                     {
@@ -47,6 +51,8 @@ public static class ObservabilityExtensions
                     .AddMeter(ApplicationDiagnostics.SourceName) // orders, revenue, cache hits/misses, handler duration
                     .AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
+                    // Saturation signals: queued connections/requests and rate-limit rejections.
+                    .AddMeter("Microsoft.AspNetCore.Server.Kestrel", "Microsoft.AspNetCore.RateLimiting")
                     .AddRuntimeInstrumentation(); // GC, thread pool, exceptions
 
                 if (!string.IsNullOrWhiteSpace(otlpEndpoint)) metrics.AddOtlpExporter(o => o.Endpoint = new Uri(otlpEndpoint));

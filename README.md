@@ -19,7 +19,7 @@ E_Commerce/
 ├── E_Commerce.Api/             # Thin controllers, HTTP pipeline, OpenTelemetry, static files (/Files)
 ├── E_Commerce.Tests/           # Unit tests (domain + CQRS pipeline + pricing)
 ├── deploy/nginx.conf           # Load balancer
-├── docker-compose.yml          # SQL Server + Redis + Jaeger + 3 API replicas + nginx
+├── docker-compose.yml          # SQL Server + Redis + Aspire dashboard + 3 API replicas + worker + nginx
 ├── Directory.Build.props       # Shared build settings
 └── Directory.Packages.props    # Central NuGet versions
 ```
@@ -73,7 +73,7 @@ Handlers never throw for business errors: they return `Result` / `Result<T>` wit
 | **Atomic stock** | `UPDATE ... SET Stock = Stock - @q WHERE Id=@id AND Stock >= @q` inside the order transaction → no overselling under concurrency; rows locked in a stable order (no deadlocks) |
 | **Resilience** | SQL `EnableRetryOnFailure` + transactions through the execution strategy, rate limiting (global + strict on auth), optimistic concurrency (`RowVersion`) |
 | **Load balancing** | Stateless API (JWT, Redis basket/cache, shared files volume, Hangfire in SQL) → `docker compose up --scale api=N` behind **nginx `least_conn`**; health probes `/health/live`, `/health/ready` |
-| **Observability** | **OpenTelemetry** traces (HTTP → handler → SQL → Stripe), metrics (orders, revenue, cache hit/miss, handler duration, runtime) and logs → OTLP (Jaeger in docker-compose). Slow handlers & slow SQL are logged and tagged. `Server-Timing` header for the browser |
+| **Observability** | **OpenTelemetry** traces (HTTP → handler → SQL → Stripe), metrics (orders, revenue, cache hit/miss, handler duration, runtime) and logs → OTLP (Aspire dashboard in docker-compose). Slow handlers & slow SQL are logged and tagged. `Server-Timing` header for the browser |
 | **Runtime** | .NET 10, Server GC, Tiered PGO, `JsonWebTokenHandler`, `Guid v7` order ids (less index fragmentation) |
 
 ---
@@ -108,10 +108,10 @@ Handlers never throw for business errors: they return `Result` / `Result<T>` wit
 ```bash
 docker compose up -d --build
 # API (through nginx):  http://localhost:8080/swagger
-# Traces (Jaeger):      http://localhost:16686
+# Traces / metrics / logs: http://localhost:18888
 # Scale out:            docker compose up -d --scale api=5
 ```
-Optional env vars: `SA_PASSWORD`, `JWT_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`.
+First copy `.env.example` to `.env` and set `SA_PASSWORD` and `JWT_SECRET` (required). Set `SWAGGER_ENABLED=true` to get `/swagger`; Stripe keys are optional.
 
 ### Option B — Local
 Prerequisites: **.NET 10 SDK**, SQL Server (LocalDB/Express/Developer), Redis (`docker run -d -p 6379:6379 redis:7-alpine`).
@@ -123,7 +123,9 @@ dotnet run --project E_Commerce.Api        # https://localhost:7060/swagger
 ```
 On first start the API creates both databases, seeds roles, the SuperAdmin, the catalog (13 products), delivery methods and coupons.
 
-**Seeded admin:** `ahmed@gmail.com` / `P@ssw0rd` (override via `SeedAdmin:*`).
+**Seeded admin:** `ahmed@gmail.com`, password from `SeedAdmin:Password` (no default): `dotnet user-secrets set "SeedAdmin:Password" "<strong password>" --project E_Commerce.Api`, or `SEED_ADMIN_PASSWORD` in `.env` for Docker (copy `.env.example`).
+
+Review notes: [docs/CODE_REVIEW.md](docs/CODE_REVIEW.md).
 
 ### Database migrations
 The old migrations were inconsistent (one was attached to the wrong `DbContext`), so they were removed. Without migrations, the schema is created from the model on startup (`EnsureCreated`). For a real deployment, generate the initial migrations once:

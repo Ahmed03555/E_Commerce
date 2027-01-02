@@ -1,3 +1,7 @@
+using E_Commerce.Application.Features.Products.Queries.GetProductsByIds;
+using E_Commerce.Application.Features.Products.Queries.GetRelatedProducts;
+using E_Commerce.Application.Features.Products.Commands.UpdateMyReview;
+using E_Commerce.Application.Features.Products.Commands.DeleteMyReview;
 using E_Commerce.Api.Extensions;
 using E_Commerce.Application.Features.Products;
 using E_Commerce.Application.Features.Products.Commands.AddProductReview;
@@ -53,4 +57,22 @@ public sealed class ProductsController : ApiController
     [HttpPost("{id:int}/reviews")]
     public async Task<ActionResult<ReviewDto>> AddReview(int id, AddProductReviewCommand command, CancellationToken ct) =>
         FromResult(await Sender.Send(command with { ProductId = id }, ct));
+
+    [HttpGet("batch")]
+    public async Task<ActionResult<IReadOnlyList<ProductDto>>> GetBatch([FromQuery] GetProductsByIdsQuery query, CancellationToken ct) =>
+        FromResult(await Sender.Send(query, ct));
+
+    [HttpGet("{id:int}/related")]
+    public async Task<ActionResult<IReadOnlyList<ProductDto>>> GetRelated(int id, [FromQuery] GetRelatedProductsQuery query, CancellationToken ct) =>
+        FromResult(await Sender.Send(query with { ProductId = id }, ct));
+
+    [Authorize]
+    [HttpPut("{id:int}/reviews/mine")]
+    public async Task<ActionResult<ReviewDto>> UpdateMyReview(int id, UpdateMyReviewCommand command, CancellationToken ct) =>
+        FromResult(await Sender.Send(command with { ProductId = id }, ct));
+
+    [Authorize]
+    [HttpDelete("{id:int}/reviews/mine")]
+    public async Task<ActionResult> DeleteMyReview(int id, CancellationToken ct) =>
+        FromResult(await Sender.Send(new DeleteMyReviewCommand(id), ct));
 }

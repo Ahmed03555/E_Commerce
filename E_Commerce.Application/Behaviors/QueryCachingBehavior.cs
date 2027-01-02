@@ -34,12 +34,26 @@ internal sealed class QueryCachingBehavior<TRequest, TResponse>(
             return cached;
         }
 
-        ApplicationDiagnostics.CacheMisses.Add(1, new KeyValuePair<string, object?>("tag", cacheable.CacheTag));
-        var response = await next();
+        // Single-flight: when a hot key expires, ONE request per instance queries the database and
+        // the others wait for its result (otherwise hundreds of identical queries hit SQL at once).
+        var gate = CacheLocks.For(key);
+        await gate.WaitAsync(ct);
+        try
+        {
+            cached = await ResultCache<TResponse>.GetAsync(cache, key, ct);
+            if (cached is not null) return cached;
 
-        var ttl = cacheable.CacheDuration ?? TimeSpan.FromSeconds(options.Value.DefaultCacheSeconds);
-        await ResultCache<TResponse>.SetAsync(cache, key, response, ttl, ct);
-        return response;
+            ApplicationDiagnostics.CacheMisses.Add(1, new KeyValuePair<string, object?>("tag", cacheable.CacheTag));
+
+            var response = await next();
+            var ttl = cacheable.CacheDuration ?? TimeSpan.FromSeconds(options.Value.DefaultCacheSeconds);
+            await ResultCache<TResponse>.SetAsync(cache, key, response, ttl, ct);
+            return response;
+        }
+        finally
+        {
+            gate.Release();
+        }
     }
 }
 
@@ -84,3 +98,12 @@ internal static class ResultCacheImpl
 
 /// <summary>Wrapper so "cached null / default value" can be told apart from "not cached".</summary>
 internal sealed record CacheEnvelope<T>(T Value);
+
+/// <summary>Fixed set of locks shared by all keys: bounded memory, nothing to clean up.</summary>
+internal static class CacheLocks
+{
+    private static readonly SemaphoreSlim[] Stripes =
+        Enumerable.Range(0, 256).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
+
+    public static SemaphoreSlim For(string key) => Stripes[(uint)key.GetHashCode() % (uint)Stripes.Length];
+}

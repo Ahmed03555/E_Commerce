@@ -49,3 +49,22 @@ internal sealed class ReviewsByProductSpecification : Specification<ProductRevie
 
     public ReviewsByProductSpecification(int productId) : base(r => r.ProductId == productId) { }
 }
+
+internal sealed class ActiveProductsByIdsSpecification(IReadOnlyCollection<int> ids)
+    : Specification<Product>(p => ids.Contains(p.Id) && p.IsActive);
+
+internal sealed class RelatedProductsSpecification : Specification<Product>
+{
+    public RelatedProductsSpecification(int typeId, int excludeId, int take)
+        : base(p => p.IsActive && p.TypeId == typeId && p.Id != excludeId)
+    {
+        AddOrderByDescending(p => p.AverageRating);
+        ApplyTake(take);
+    }
+}
+
+internal sealed class ReviewByUserSpecification : Specification<ProductReview>
+{
+    public ReviewByUserSpecification(int productId, string email)
+        : base(r => r.ProductId == productId && r.UserEmail == email) => EnableTracking();
+}

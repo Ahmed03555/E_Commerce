@@ -1,3 +1,8 @@
+using E_Commerce.Application.Features.Auth.Commands.ForgotPassword;
+using E_Commerce.Application.Features.Auth.Commands.ResetPassword;
+using E_Commerce.Application.Features.Auth.Commands.ChangePassword;
+using E_Commerce.Application.Features.Auth.Commands.UpdateProfile;
+using E_Commerce.Application.Features.Auth.Commands.LogoutAll;
 using E_Commerce.Api.Extensions;
 using E_Commerce.Application.Common.Dtos;
 using E_Commerce.Application.Features.Auth;
@@ -41,6 +46,7 @@ public sealed class AuthController : ApiController
 
     /// <summary>For a debounced "email already used?" check on the register form.</summary>
     [HttpGet("email-exists")]
+    [EnableRateLimiting(ApiServiceExtensions.AuthRateLimitPolicy)] // stops e-mail enumeration
     [ResponseCache(Duration = 0, NoStore = true)]
     public async Task<ActionResult<bool>> EmailExists([FromQuery] string email, CancellationToken ct) =>
         FromResult(await Sender.Send(new CheckEmailQuery(email), ct));
@@ -59,4 +65,30 @@ public sealed class AuthController : ApiController
     [HttpPut("address")]
     public async Task<ActionResult<AddressDto>> UpdateAddress(AddressDto address, CancellationToken ct) =>
         FromResult(await Sender.Send(new UpdateAddressCommand(address), ct));
+
+    [EnableRateLimiting(ApiServiceExtensions.AuthRateLimitPolicy)]
+    [HttpPost("forgot-password")]
+    public async Task<ActionResult> ForgotPassword(ForgotPasswordCommand command, CancellationToken ct) =>
+        FromResult(await Sender.Send(command, ct));
+
+    [EnableRateLimiting(ApiServiceExtensions.AuthRateLimitPolicy)]
+    [HttpPost("reset-password")]
+    public async Task<ActionResult> ResetPassword(ResetPasswordCommand command, CancellationToken ct) =>
+        FromResult(await Sender.Send(command, ct));
+
+    [Authorize]
+    [EnableRateLimiting(ApiServiceExtensions.AuthRateLimitPolicy)]
+    [HttpPost("change-password")]
+    public async Task<ActionResult<AuthResponse>> ChangePassword(ChangePasswordCommand command, CancellationToken ct) =>
+        FromResult(await Sender.Send(command, ct));
+
+    [Authorize]
+    [HttpPut("profile")]
+    public async Task<ActionResult> UpdateProfile(UpdateProfileCommand command, CancellationToken ct) =>
+        FromResult(await Sender.Send(command, ct));
+
+    [Authorize]
+    [HttpPost("logout-all")]
+    public async Task<ActionResult> LogoutAll(CancellationToken ct) =>
+        FromResult(await Sender.Send(new LogoutAllCommand(), ct));
 }

@@ -15,7 +15,8 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.Id).ValueGeneratedNever(); // Guid v7 generated in the domain
 
         builder.Property(o => o.BuyerEmail).IsRequired().HasMaxLength(256).IsUnicode(false);
-        builder.Property(o => o.Status).HasConversion<string>().HasMaxLength(30).IsUnicode(false);
+        builder.Property(o => o.Status).HasConversion<string>().HasMaxLength(30).IsUnicode(false)
+            .IsConcurrencyToken(); // two parallel cancels/refunds can't both release stock
         builder.Property(o => o.PaymentMethod).HasConversion<string>().HasMaxLength(30).IsUnicode(false);
         builder.Property(o => o.PaymentIntentId).HasMaxLength(100).IsUnicode(false);
         builder.Property(o => o.CouponCode).HasMaxLength(50);

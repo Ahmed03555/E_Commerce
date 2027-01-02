@@ -6,6 +6,7 @@ namespace E_Commerce.Application.Features.Basket;
 public sealed record BasketDto
 {
     [Required, StringLength(100)] public string Id { get; init; } = default!;
+    [MaxLength(100, ErrorMessage = "A basket can hold at most 100 lines.")]
     public List<BasketItemDto> Items { get; init; } = [];
     public int? DeliveryMethodId { get; init; }
     public decimal? ShippingPrice { get; init; }

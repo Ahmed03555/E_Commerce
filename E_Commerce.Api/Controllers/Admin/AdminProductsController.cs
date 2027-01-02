@@ -1,3 +1,7 @@
+using E_Commerce.Application.Features.Products.Commands.UpdateBrand;
+using E_Commerce.Application.Features.Products.Commands.DeleteBrand;
+using E_Commerce.Application.Features.Products.Commands.UpdateType;
+using E_Commerce.Application.Features.Products.Commands.DeleteType;
 using E_Commerce.Application.Common;
 using E_Commerce.Application.Features.Products;
 using E_Commerce.Application.Features.Products.Commands.CreateBrand;
@@ -51,4 +55,20 @@ public sealed class AdminProductsController : ApiController
     [HttpPost("types")]
     public async Task<ActionResult<TypeDto>> CreateType(CreateTypeCommand command, CancellationToken ct) =>
         FromResult(await Sender.Send(command, ct));
+
+    [HttpPut("brands/{id:int}")]
+    public async Task<ActionResult<BrandDto>> UpdateBrand(int id, UpdateBrandCommand command, CancellationToken ct) =>
+        FromResult(await Sender.Send(command with { Id = id }, ct));
+
+    [HttpDelete("brands/{id:int}")]
+    public async Task<ActionResult> DeleteBrand(int id, CancellationToken ct) =>
+        FromResult(await Sender.Send(new DeleteBrandCommand(id), ct));
+
+    [HttpPut("types/{id:int}")]
+    public async Task<ActionResult<TypeDto>> UpdateType(int id, UpdateTypeCommand command, CancellationToken ct) =>
+        FromResult(await Sender.Send(command with { Id = id }, ct));
+
+    [HttpDelete("types/{id:int}")]
+    public async Task<ActionResult> DeleteType(int id, CancellationToken ct) =>
+        FromResult(await Sender.Send(new DeleteTypeCommand(id), ct));
 }

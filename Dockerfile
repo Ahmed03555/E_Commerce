@@ -22,7 +22,7 @@ ENV ASPNETCORE_URLS=http://+:8080 \
 EXPOSE 8080
 
 COPY --from=build /app/publish .
-RUN mkdir -p /app/Files && chown -R ${APP_UID} /app/Files
+RUN mkdir -p /app/Files /app/keys && chown -R ${APP_UID} /app/Files /app/keys
 # Files/ is mounted as a shared volume in docker-compose (all replicas see the same images).
 USER $APP_UID
 ENTRYPOINT ["dotnet", "E_Commerce.Api.dll"]

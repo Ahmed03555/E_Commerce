@@ -53,7 +53,10 @@ internal sealed class StripePaymentGateway(IHttpClientFactory httpClientFactory,
         {
             PaymentIntent = paymentIntentId,
             Amount = amountInMinorUnits,
-        }, cancellationToken: ct);
+        },
+        // One refund per payment + amount, even if the request is repeated after a DB failure.
+        new RequestOptions { IdempotencyKey = $"refund:{paymentIntentId}:{amountInMinorUnits}" },
+        ct);
 
         return new RefundResult(refund.Id, refund.Status);
     }

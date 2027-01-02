@@ -50,6 +50,9 @@ public static class DependencyInjection
     /// <summary>Run once at startup (after Build, before Run): migrations + seed + recurring jobs.</summary>
     public static async Task InitializeInfrastructureAsync(this IServiceProvider services, CancellationToken ct = default)
     {
+        // Connect() is synchronous: do it once here, not on the first requests (thread pool starvation).
+        services.GetRequiredService<IConnectionMultiplexer>();
+
         await using (var scope = services.CreateAsyncScope())
         {
             await scope.ServiceProvider.GetRequiredService<DatabaseInitializer>().InitializeAsync(ct);
@@ -62,6 +65,8 @@ public static class DependencyInjection
             recurring.AddOrUpdate<DatabaseBackupJob>("database-backup", job => job.RunAsync(), backup.Cron);
         else
             recurring.RemoveIfExists("database-backup");
+
+        recurring.AddOrUpdate<IRefreshTokenCleanupJob>("refresh-token-cleanup", job => job.RunAsync(), "30 3 * * *");
 
         recurring.AddOrUpdate<ILowStockAlertJob>("low-stock-alert", job => job.RunAsync(), "0 7 * * *");
 
@@ -90,6 +95,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddSingleton(typeof(IReadRepository<>), typeof(ReadRepository<>));
         services.AddScoped<IInventoryService, InventoryService>();
+        services.AddScoped<ICouponRedemption, CouponRedemption>();
         services.AddSingleton<IReportingService, ReportingService>();
 
         services.AddScoped<CatalogDataSeeder>();
@@ -118,7 +124,7 @@ public static class DependencyInjection
             return ConnectionMultiplexer.Connect(options);
         });
 
-        services.AddMemoryCache(o => o.SizeLimit = null);
+        services.AddMemoryCache(o => o.SizeLimit = 10_000); // bounded: keys come from user input
         services.AddSingleton<ICacheService, TwoLevelCacheService>();
         services.AddSingleton<IBasketRepository, RedisBasketRepository>();
     }
@@ -146,6 +152,7 @@ public static class DependencyInjection
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
+            .UseFilter(new QueueByJobFilter())
             .UseSqlServerStorage(storeConnection, new SqlServerStorageOptions
             {
                 PrepareSchemaIfNecessary = true,
@@ -156,11 +163,19 @@ public static class DependencyInjection
                 DisableGlobalLocks = true,
             }));
 
-        services.AddHangfireServer(options =>
+        // "Jobs:Enabled=false" → API-only instance (it still enqueues); a worker instance processes.
+        if (configuration.GetValue("Jobs:Enabled", true))
         {
-            options.WorkerCount = Math.Max(2, Environment.ProcessorCount * 2);
-            options.ServerName = $"{Environment.MachineName}:{Environment.ProcessId}";
-        });
+            var queues = configuration.GetSection("Jobs:Queues").Get<string[]>();
+            var workers = configuration.GetValue<int?>("Jobs:WorkerCount");
+
+            services.AddHangfireServer(options =>
+            {
+                options.Queues = queues is { Length: > 0 } ? queues : JobQueues.All;
+                options.WorkerCount = workers ?? Math.Max(2, Environment.ProcessorCount * 2);
+                options.ServerName = $"{Environment.MachineName}:{Environment.ProcessId}";
+            });
+        }
 
         services.AddSingleton<IBackgroundJobService, HangfireJobService>();
         services.AddScoped<IOrderNotificationJob, OrderNotificationJob>();
@@ -169,5 +184,7 @@ public static class DependencyInjection
         services.AddScoped<IDatabaseBackupJob, DatabaseBackupJob>();
         services.AddScoped<DatabaseBackupJob>();
         services.AddScoped<ILowStockAlertJob, LowStockAlertJob>();
+        services.AddScoped<IAccountEmailJob, AccountEmailJob>();
+        services.AddScoped<IRefreshTokenCleanupJob, RefreshTokenCleanupJob>();
     }
 }

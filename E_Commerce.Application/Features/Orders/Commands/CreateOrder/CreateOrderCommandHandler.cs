@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using E_Commerce.Application.Abstractions.Jobs;
 using E_Commerce.Application.Abstractions.Messaging;
 using E_Commerce.Application.Abstractions.Services;
@@ -26,13 +27,18 @@ internal sealed class CreateOrderCommandHandler(
     OrderPricingService pricing,
     OrderStockService stock,
     IBackgroundJobService jobs,
+    ICouponRedemption coupons,
     ICurrentUser currentUser,
-    IImageUrlBuilder urls)
+    IImageUrlBuilder urls,
+    ILogger<CreateOrderCommandHandler> logger)
     : ICommandHandler<CreateOrderCommand, OrderDto>
 {
     public async Task<Result<OrderDto>> Handle(CreateOrderCommand command, CancellationToken ct)
     {
         if (currentUser.Email is not { } email) return Error.Unauthorized();
+
+        await using var checkoutLock = await baskets.TryLockCheckoutAsync(command.BasketId, ct);
+        if (checkoutLock is null) return OrderErrors.CheckoutInProgress;
 
         var basket = await baskets.GetAsync(command.BasketId, ct);
         if (basket is null) return BasketErrors.NotFound(command.BasketId);
@@ -42,9 +48,15 @@ internal sealed class CreateOrderCommandHandler(
             if (string.IsNullOrEmpty(basket.PaymentIntentId)) return OrderErrors.PaymentIntentRequired;
 
             // Idempotency: the client retried checkout → return the order that already exists.
-            var existingId = await orders.FirstOrDefaultAsync(
-                new OrderByPaymentIntentSpecification(basket.PaymentIntentId), o => (Guid?)o.Id, ct);
-            if (existingId is { } id) return await LoadAsync(id, ct);
+            var existing = await orders.FirstOrDefaultAsync(
+                new OrderByPaymentIntentSpecification(basket.PaymentIntentId), o => new { o.Id, o.BuyerEmail }, ct);
+            if (existing is not null)
+            {
+                // IDOR guard: never hand somebody else's order (and address) to this caller.
+                return string.Equals(existing.BuyerEmail, email, StringComparison.OrdinalIgnoreCase)
+                    ? await LoadAsync(existing.Id, ct)
+                    : OrderErrors.PaymentIntentInUse;
+            }
         }
 
         var priced = await pricing.PriceAsync(basket, command.DeliveryMethodId, ct);
@@ -80,12 +92,8 @@ internal sealed class CreateOrderCommandHandler(
             var reserved = await stock.ReserveAsync(price.Lines, order.Id, tct);
             if (reserved.IsFailure) return Result<Guid>.Fail(reserved.Errors); // → rollback
 
-            if (price.CouponCode is not null)
-            {
-                var coupon = await unitOfWork.Repository<Coupon, int>()
-                    .FirstOrDefaultAsync(new CouponByCodeSpecification(price.CouponCode, tracking: true), tct);
-                coupon?.MarkUsed();
-            }
+            if (price.CouponCode is not null && !await coupons.TryUseAsync(price.CouponCode, tct))
+                return Result<Guid>.Fail(OrderErrors.InvalidCoupon(price.CouponCode)); // → rollback
 
             unitOfWork.Repository<Order, Guid>().Add(order);
             await unitOfWork.SaveChangesAsync(tct);
@@ -95,8 +103,18 @@ internal sealed class CreateOrderCommandHandler(
         if (saved.IsFailure) return Result<OrderDto>.Fail(saved.Errors);
 
         // ----- after commit: fast, non-critical work -----
-        await baskets.DeleteAsync(command.BasketId, ct);
-        jobs.Enqueue<IOrderNotificationJob>(job => job.SendOrderConfirmationAsync(order.Id));
+        // The order is committed: a Redis / job-queue hiccup must not turn it into a 500
+        // (the client would retry and could place the same cash order twice).
+        try
+        {
+            await baskets.DeleteAsync(command.BasketId, CancellationToken.None);
+            jobs.Enqueue<IOrderNotificationJob>(job => job.SendOrderConfirmationAsync(order.Id));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Post-checkout work failed for order {OrderId}", order.Id);
+        }
+
         ApplicationDiagnostics.OrdersCreated.Add(1);
         ApplicationDiagnostics.Revenue.Add((double)order.Total);
 
